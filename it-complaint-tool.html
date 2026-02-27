@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IT Helpdesk — Complaint Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+<style>
+:root {
+  --bg: #080c18;
+  --surface: #0f1626;
+  --card: #131d30;
+  --border: #1c2d45;
+  --accent: #00d4ff;
+  --accent2: #6d28d9;
+  --green: #10b981;
+  --warn: #f59e0b;
+  --red: #ef4444;
+  --crimson: #ff2251;
+  --text: #dde6f0;
+  --muted: #556070;
+  --soft: #8899aa;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.03) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 50% at 15% 10%,rgba(0,212,255,.06) 0%,transparent 60%),radial-gradient(ellipse 50% 60% at 85% 90%,rgba(109,40,217,.07) 0%,transparent 60%);pointer-events:none;z-index:0}
+
+/* HEADER */
+.hdr{position:sticky;top:0;z-index:50;background:rgba(8,12,24,.92);backdrop-filter:blur(24px);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:11px}
+.logo-ic{width:36px;height:36px;background:linear-gradient(135deg,#00d4ff,#6d28d9);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 18px rgba(0,212,255,.25)}
+.logo-txt{font-family:'Syne',sans-serif;font-weight:800;font-size:16px;letter-spacing:-.3px}
+.logo-txt span{color:var(--accent)}
+.nav{display:flex;gap:3px;flex-wrap:wrap}
+.nb{padding:6px 15px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all .18s}
+.nb:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.nb.on{background:rgba(0,212,255,.12);border-color:rgba(0,212,255,.25);color:var(--accent)}
+
+/* PAGES */
+.pg{display:none;position:relative;z-index:1}
+.pg.on{display:block}
+main{max-width:840px;margin:0 auto;padding:44px 20px 80px}
+
+/* HERO */
+.hero{text-align:center;margin-bottom:40px;animation:up .5s ease both}
+.hero h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(28px,5vw,50px);letter-spacing:-1.5px;line-height:1.08;margin-bottom:12px}
+.hero h1 em{font-style:normal;background:linear-gradient(95deg,var(--accent),#b06ef3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{color:var(--soft);font-size:15px;line-height:1.65;max-width:430px;margin:0 auto 18px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:rgba(0,212,255,.07);border:1px solid rgba(0,212,255,.18);border-radius:99px;padding:6px 16px;font-size:12px;color:var(--accent)}
+@keyframes up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* CARD */
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:34px;box-shadow:0 24px 64px rgba(0,0,0,.35);animation:up .5s ease .08s both}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.s2{grid-column:1/-1}
+.fld{display:flex;flex-direction:column;gap:7px}
+.fld label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.fld label .req{color:var(--accent);margin-left:2px}
+.fld input,.fld select,.fld textarea{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:11px 13px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;transition:border-color .18s,box-shadow .18s;outline:none;appearance:none;-webkit-appearance:none}
+.fld select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7' viewBox='0 0 11 7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' stroke='%2300d4ff' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;padding-right:34px}
+.fld select option{background:#1a2235}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,255,.09)}
+.fld textarea{resize:vertical;min-height:106px;line-height:1.55}
+
+/* OTHER ALERT */
+.oa{display:none;background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.28);border-radius:9px;padding:13px 16px;color:#fbbf24;font-size:13px;line-height:1.65;margin-top:4px}
+.oa strong{display:block;margin-bottom:3px;font-size:13.5px}
+.oa a{color:var(--accent);text-decoration:underline}
+
+/* PRIORITY */
+.pri-row{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.po{padding:11px 6px;border-radius:9px;border:2px solid var(--border);background:var(--surface);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:12.5px;cursor:pointer;transition:all .18s;text-align:center;font-weight:500;user-select:none}
+.po.sl{border-color:var(--green);color:var(--green);background:rgba(16,185,129,.08)}
+.po.sm{border-color:var(--warn);color:var(--warn);background:rgba(245,158,11,.08)}
+.po.sh{border-color:var(--red);color:var(--red);background:rgba(239,68,68,.09)}
+.po.sc{border-color:var(--crimson);color:var(--crimson);background:rgba(255,34,81,.1);animation:gl 1.2s ease-in-out infinite}
+@keyframes gl{0%,100%{box-shadow:0 0 0 0 rgba(255,34,81,.4)}50%{box-shadow:0 0 0 6px rgba(255,34,81,0)}}
+.div{height:1px;background:var(--border);margin:24px 0}
+
+/* SUBMIT BTN */
+.sbtn{width:100%;padding:14px;background:linear-gradient(110deg,#00c8f0,#007acc);border:none;border-radius:11px;color:#000;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.3px;transition:all .2s;position:relative;overflow:hidden}
+.sbtn::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent,rgba(255,255,255,.18),transparent);transform:translateX(-100%);transition:transform .5s}
+.sbtn:hover::after{transform:translateX(100%)}
+.sbtn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,200,240,.35)}
+
+/* MODAL */
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(10px);z-index:200;align-items:center;justify-content:center}
+.ov.on{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:44px 36px;max-width:450px;width:90%;text-align:center;animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.mic{width:66px;height:66px;border-radius:50%;margin:0 auto 20px;background:linear-gradient(135deg,var(--green),#059669);display:flex;align-items:center;justify-content:center;font-size:28px;animation:pop .4s cubic-bezier(.34,1.56,.64,1) .15s both}
+.modal h2{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;margin-bottom:5px}
+.msub{color:var(--soft);font-size:13px;margin-bottom:16px}
+.tbox{background:rgba(0,212,255,.07);border:1.5px dashed rgba(0,212,255,.3);border-radius:12px;padding:14px 22px;margin:0 auto 16px;display:inline-block}
+.tnum{font-family:'Syne',sans-serif;font-size:36px;font-weight:800;color:var(--accent);letter-spacing:3px;line-height:1}
+.tlbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+.minfo{background:var(--surface);border-radius:9px;padding:13px 16px;font-size:12.5px;color:var(--soft);line-height:1.65;margin-bottom:20px;text-align:left}
+.minfo strong{color:var(--text)}
+.mcls{padding:10px 26px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13.5px;cursor:pointer;transition:all .18s}
+.mcls:hover{background:var(--border)}
+
+/* TRACK */
+.tw{max-width:540px;margin:0 auto}
+.th1{text-align:center;margin-bottom:32px;animation:up .4s ease both}
+.th1 h1{font-family:'Syne',sans-serif;font-weight:800;font-size:32px;letter-spacing:-.8px;margin-bottom:9px}
+.th1 p{color:var(--soft);font-size:14.5px}
+.tf{display:flex;gap:9px;margin-bottom:28px}
+.tf input{flex:1;padding:12px 15px;background:var(--card);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:15px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .18s;text-transform:uppercase}
+.tf input:focus{border-color:var(--accent)}
+.tf button{padding:12px 20px;border-radius:10px;border:none;background:var(--accent);color:#000;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.tf button:hover{box-shadow:0 4px 16px rgba(0,212,255,.3)}
+.tdet{background:var(--card);border:1px solid var(--border);border-radius:15px;overflow:hidden;animation:up .4s ease both}
+.tdh{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tdid{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--accent)}
+.tdb{padding:22px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tr2{display:flex;flex-direction:column;gap:4px}
+.tr2.f{grid-column:1/-1}
+.tk{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.tv{font-size:13.5px;color:var(--text)}
+.te{text-align:center;padding:36px 20px;color:var(--muted);font-size:14.5px}
+
+/* BADGE */
+.bdg{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.bo{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.25)}
+.bp{background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
+.br{background:rgba(16,185,129,.12);color:#34d399;border:1px solid rgba(16,185,129,.25)}
+.pb{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.pbl{background:rgba(16,185,129,.1);color:#34d399}
+.pbm{background:rgba(245,158,11,.1);color:#fbbf24}
+.pbh{background:rgba(239,68,68,.12);color:#f87171}
+.pbc{background:rgba(255,34,81,.12);color:#ff6080}
+
+/* DASHBOARD */
+.dm{max-width:1100px;margin:0 auto;padding:34px 20px 80px;position:relative;z-index:1}
+.dt{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+.dt h2{font-family:'Syne',sans-serif;font-weight:800;font-size:24px}
+.da{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:8px 16px;border-radius:9px;border:1px solid var(--border);background:var(--card);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.bp2{background:var(--accent);color:#000;border-color:var(--accent);font-weight:600}
+.bp2:hover{box-shadow:0 4px 16px rgba(0,212,255,.3);color:#000}
+.bdr{border-color:rgba(239,68,68,.4);color:var(--red)}
+.bdr:hover{background:rgba(239,68,68,.08);border-color:var(--red);color:var(--red)}
+.sts{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.st{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;transition:border-color .2s}
+.st:hover{border-color:var(--accent)}
+.sn{font-family:'Syne',sans-serif;font-size:36px;font-weight:800;line-height:1}
+.sl{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-top:4px}
+.fils{display:flex;gap:9px;margin-bottom:16px;flex-wrap:wrap}
+.fils select,.fils input{padding:7px 12px;border-radius:7px;background:var(--card);border:1px solid var(--border);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color .18s;flex:1;min-width:120px;max-width:180px}
+.fils input{max-width:210px}
+.fils select:focus,.fils input:focus{border-color:var(--accent)}
+.tw2{border:1px solid var(--border);border-radius:13px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr{background:var(--surface);border-bottom:1px solid var(--border)}
+th{padding:11px 13px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);white-space:nowrap}
+tbody tr{border-bottom:1px solid rgba(28,45,69,.6);transition:background .12s}
+tbody tr:last-child{border:none}
+tbody tr:hover{background:rgba(0,212,255,.025)}
+td{padding:12px 13px;vertical-align:middle}
+.ssel{background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:'DM Sans',sans-serif;font-size:11.5px;padding:4px 7px;border-radius:6px;cursor:pointer;outline:none}
+.ec{line-height:1.4}
+.ec .eid{font-size:11px;color:var(--muted)}
+.sc2{max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nd{text-align:center;padding:52px 20px;color:var(--muted)}
+.nd .ic{font-size:42px;display:block;margin-bottom:11px}
+
+/* SETUP */
+.spm{max-width:700px;margin:0 auto;padding:38px 20px 80px;position:relative;z-index:1}
+.spm h2{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;margin-bottom:26px}
+.sc3{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:26px;margin-bottom:20px}
+.sc3 h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--accent);margin-bottom:16px;display:flex;align-items:center;gap:7px}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.in{grid-column:1/-1;background:rgba(109,40,217,.08);border:1px solid rgba(109,40,217,.22);border-radius:9px;padding:14px 16px;font-size:12.5px;color:#c4b5fd;line-height:1.75}
+.in code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px;font-size:11px;color:var(--accent)}
+.wn{background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.18);border-radius:9px;padding:13px 16px;font-size:12.5px;color:#7dd3fc;line-height:1.7;margin-top:12px}
+.wn strong{color:var(--text)}
+.sbtns{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+
+@media(max-width:600px){
+  .hdr{padding:0 12px}.g2{grid-template-columns:1fr}.s2{grid-column:1}.card{padding:20px 16px}
+  main{padding:28px 14px 60px}.pri-row{grid-template-columns:repeat(2,1fr)}.tf{flex-direction:column}
+  .tdb{grid-template-columns:1fr}.tr2.f{grid-column:1}.sts{grid-template-columns:repeat(2,1fr)}
+  .sg{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="logo">
+    <div class="logo-ic">🛠️</div>
+    <div class="logo-txt">IT <span>Helpdesk</span></div>
+  </div>
+  <nav class="nav">
+    <button class="nb on"  onclick="go('submit',this)">Raise Ticket</button>
+    <button class="nb"     onclick="go('track',this)">Track Ticket</button>
+    <button class="nb"     onclick="go('dashboard',this)">Dashboard</button>
+    <button class="nb"     onclick="go('setup',this)">⚙️ Setup</button>
+  </nav>
+</header>
+
+
+<!-- ═══════════ SUBMIT PAGE ═══════════ -->
+<div class="pg on" id="pg-submit">
+<main>
+  <div class="hero">
+    <h1>Report an <em>IT Issue</em></h1>
+    <p>Submit your complaint below. You'll instantly get a ticket number to track your request.</p>
+    <span class="pill">🎫 Auto ticket number &nbsp;·&nbsp; Direct alert to IT team via email</span>
+  </div>
+  <div class="card">
+    <div class="g2">
+
+      <div class="fld">
+        <label>Full Name <span class="req">*</span></label>
+        <input id="fn" type="text" placeholder="e.g. Rahul Verma" />
+      </div>
+      <div class="fld">
+        <label>Employee ID</label>
+        <input id="feid" type="text" placeholder="e.g. EMP-1042" />
+      </div>
+      <div class="fld">
+        <label>Department <span class="req">*</span></label>
+        <select id="fdept">
+          <option value="">— Select Department —</option>
+          <option>Finance</option><option>Human Resources</option><option>Sales</option>
+          <option>Operations</option><option>Marketing</option><option>Legal</option>
+          <option>Management</option><option>Procurement</option><option>Logistics</option>
+          <option>Admin</option><option>Other</option>
+        </select>
+      </div>
+      <div class="fld">
+        <label>Phone / Email <span class="req">*</span></label>
+        <input id="fcon" type="text" placeholder="mobile number or email" />
+      </div>
+
+      <!-- CATEGORY — 6 specific + Other -->
+      <div class="fld">
+        <label>Issue Category <span class="req">*</span></label>
+        <select id="fcat" onchange="catChg()">
+          <option value="">— Select Category —</option>
+          <option value="Hardware">🖥️ Hardware (PC / Laptop / Monitor)</option>
+          <option value="Software">💾 Software / Application</option>
+          <option value="Network">🌐 Network / Internet / WiFi</option>
+          <option value="Email &amp; Outlook">📧 Email / Outlook</option>
+          <option value="Access &amp; Permissions">🔑 Access &amp; Permissions</option>
+          <option value="Printer">🖨️ Printer / Scanner</option>
+          <option value="Other">✉️ Any Other Concern — Send an Email</option>
+        </select>
+        <!-- shown only for "Other" -->
+        <div class="oa" id="oa">
+          <strong>📬 For other concerns, please email the IT team directly:</strong>
+          Write to <a id="ita" href="mailto:it@company.com">it@company.com</a> with a clear description of your issue. The team will respond promptly.
+        </div>
+      </div>
+
+      <div class="fld">
+        <label>Floor / Location</label>
+        <input id="floc" type="text" placeholder="e.g. Floor 3, Cabin B" />
+      </div>
+
+      <div class="fld s2">
+        <label>Issue Subject <span class="req">*</span></label>
+        <input id="fsubj" type="text" placeholder="One-line description of your issue" />
+      </div>
+      <div class="fld s2">
+        <label>Detailed Description <span class="req">*</span></label>
+        <textarea id="fdesc" placeholder="What happened, since when, error messages, steps tried…"></textarea>
+      </div>
+
+      <div class="fld s2">
+        <label>Priority Level <span class="req">*</span></label>
+        <div class="pri-row">
+          <button class="po" data-p="Low"      onclick="pickP(this)">🟢 Low</button>
+          <button class="po" data-p="Medium"   onclick="pickP(this)">🟡 Medium</button>
+          <button class="po" data-p="High"     onclick="pickP(this)">🔴 High</button>
+          <button class="po" data-p="Critical" onclick="pickP(this)">⚡ Critical</button>
+        </div>
+      </div>
+
+    </div>
+    <div class="div"></div>
+    <button class="sbtn" onclick="sub()">🚀 &nbsp; Submit Complaint &amp; Get Ticket Number</button>
+  </div>
+</main>
+</div>
+
+
+<!-- ═══════════ TRACK PAGE ═══════════ -->
+<div class="pg" id="pg-track">
+<main>
+  <div class="tw">
+    <div class="th1">
+      <h1>🔍 Track Your Ticket</h1>
+      <p>Enter your ticket number to view the current status and all details of your complaint.</p>
+    </div>
+    <div class="tf">
+      <input id="tinp" type="text" placeholder="e.g. TKT-0003" maxlength="10" onkeydown="if(event.key==='Enter')trk()" />
+      <button onclick="trk()">Find Ticket</button>
+    </div>
+    <div id="tres"></div>
+  </div>
+</main>
+</div>
+
+
+<!-- ═══════════ DASHBOARD PAGE ═══════════ -->
+<div class="pg" id="pg-dashboard">
+<div class="dm">
+  <div class="dt">
+    <h2>🗂️ Complaint Dashboard</h2>
+    <div class="da">
+      <button class="btn bp2"  onclick="expXL()">📊 Export Excel</button>
+      <button class="btn"      onclick="mailRep()">📧 Email Report</button>
+      <button class="btn bdr"  onclick="clrAll()">🗑️ Clear All</button>
+    </div>
+  </div>
+  <div class="sts" id="sts"></div>
+  <div class="fils">
+    <select id="fst" onchange="rdr()"><option value="">All Status</option><option>Open</option><option>In Progress</option><option>Resolved</option></select>
+    <select id="fpr" onchange="rdr()"><option value="">All Priority</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+    <select id="fct" onchange="rdr()"><option value="">All Categories</option></select>
+    <input id="fsq" type="text" placeholder="Search name, ticket, subject…" oninput="rdr()" />
+  </div>
+  <div class="tw2">
+    <table>
+      <thead><tr>
+        <th>Ticket ID</th><th>Date &amp; Time</th><th>Employee</th><th>Dept</th>
+        <th>Category</th><th>Subject</th><th>Priority</th><th>Status</th><th>Update</th>
+      </tr></thead>
+      <tbody id="dbody"></tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════ SETUP PAGE ═══════════ -->
+<div class="pg" id="pg-setup">
+<div class="spm">
+  <h2>⚙️ Configuration</h2>
+
+  <div class="sc3">
+    <h3>📧 Email Alerts via EmailJS (Free — 200 emails/month)</h3>
+    <div class="sg">
+      <div class="fld"><label>EmailJS Service ID</label><input id="cs" type="text" placeholder="service_xxxxxxx" /></div>
+      <div class="fld"><label>EmailJS Template ID</label><input id="ct" type="text" placeholder="template_xxxxxxx" /></div>
+      <div class="fld"><label>EmailJS Public Key</label><input id="ck" type="text" placeholder="your_public_key" /></div>
+      <div class="fld"><label>IT Team Email(s) — receives all alerts</label><input id="ce" type="text" placeholder="it@company.com, ithead@company.com" /></div>
+      <div class="in">
+        <strong>📋 5-minute setup guide:</strong><br>
+        1. Go to <strong>emailjs.com</strong> → Sign Up (free) → Add Email Service (Gmail/Outlook) → copy <code>Service ID</code><br>
+        2. Create Email Template → use variables: <code>{{ticket_id}}</code> <code>{{name}}</code> <code>{{dept}}</code> <code>{{category}}</code> <code>{{priority}}</code> <code>{{subject}}</code> <code>{{description}}</code> <code>{{contact}}</code> <code>{{emp_id}}</code> <code>{{datetime}}</code><br>
+        3. Account → API Keys → copy <code>Public Key</code><br>
+        4. Fill all four fields above → Save Config ✅
+      </div>
+    </div>
+    <div class="sbtns">
+      <button class="btn bp2" onclick="saveMail()">💾 Save Email Config</button>
+      <button class="btn"     onclick="testMail()">🧪 Send Test Email</button>
+    </div>
+  </div>
+
+  <div class="sc3">
+    <h3>💬 Share Form via WhatsApp</h3>
+    <p style="color:var(--soft);font-size:13.5px;margin-bottom:14px">Host this file free (see below), paste the URL, then tap "Open WhatsApp" to send to your company group.</p>
+    <div class="fld"><label>Hosted Form URL</label><input id="cu" type="text" placeholder="https://yourcompany.netlify.app" /></div>
+    <div class="sbtns"><button class="btn bp2" onclick="wa()">💬 Open WhatsApp with Pre-written Message</button></div>
+    <div class="wn">
+      <strong>Free hosting (takes 2 min):</strong><br>
+      • <strong>Netlify Drop</strong>: Go to <strong>netlify.com/drop</strong> → drag &amp; drop this HTML file → get instant URL<br>
+      • <strong>GitHub Pages</strong>: Upload to GitHub repo → Settings → Pages → free URL<br>
+      • <strong>Vercel</strong>: vercel.com → import file → instant deployment
+    </div>
+  </div>
+
+  <div class="sc3">
+    <h3>🏢 Branding &amp; Display</h3>
+    <div class="sg">
+      <div class="fld"><label>Company Name</label><input id="co" type="text" placeholder="Acme Corporation" /></div>
+      <div class="fld"><label>IT Support Email (shown for "Other" issues)</label><input id="cde" type="text" placeholder="it.support@company.com" /></div>
+    </div>
+    <div class="sbtns"><button class="btn bp2" onclick="saveBrand()">💾 Save Branding</button></div>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════ SUCCESS MODAL ═══════════ -->
+<div class="ov" id="mov">
+  <div class="modal">
+    <div class="mic">✓</div>
+    <h2>Complaint Submitted!</h2>
+    <p class="msub">Logged successfully. IT team has been notified via email.</p>
+    <div class="tbox">
+      <div class="tnum" id="mtid">TKT-0001</div>
+      <div class="tlbl">Your Ticket Number — Save this!</div>
+    </div>
+    <div class="minfo" id="minf"></div>
+    <button class="mcls" onclick="closeMod()">Close &amp; Raise Another</button>
+  </div>
+</div>
+
+
+<script>
+// ─── DATA ───
+let DB  = JSON.parse(localStorage.getItem('itDB')  || '[]');
+let CFG = JSON.parse(localStorage.getItem('itCFG') || '{}');
+let selP = '';
+
+// Init
+applyLink(); applyBrand();
+
+// ─── NAVIGATION ───
+function go(p, btn) {
+  document.querySelectorAll('.pg').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.nb').forEach(x => x.classList.remove('on'));
+  document.getElementById('pg-'+p).classList.add('on');
+  btn.classList.add('on');
+  if (p==='dashboard') { rdr(); fillCatFil(); }
+  if (p==='setup')     loadCfg();
+}
+
+// ─── CATEGORY ───
+function catChg() {
+  const v = document.getElementById('fcat').value;
+  document.getElementById('oa').style.display = v==='Other' ? 'block' : 'none';
+}
+
+// ─── PRIORITY ───
+function pickP(el) {
+  document.querySelectorAll('.po').forEach(b => b.className = 'po');
+  selP = el.dataset.p;
+  const cls = {Low:'sl',Medium:'sm',High:'sh',Critical:'sc'}[selP];
+  el.classList.add(cls);
+}
+
+// ─── SUBMIT ───
+function sub() {
+  const name = g('fn'), empid = g('feid')||'—', dept = g('fdept'),
+        con  = g('fcon'), cat  = g('fcat'), loc  = g('floc')||'—',
+        subj = g('fsubj'), desc = g('fdesc');
+  if (!name||!dept||!con||!cat||!subj||!desc||!selP) {
+    alert('⚠️ Please fill in all required fields and select a priority.'); return;
+  }
+  if (cat==='Other') {
+    alert('✉️ For "Other" concerns, please send an email to the IT team as shown below the category dropdown.'); return;
+  }
+  const now = new Date();
+  const ticket = {
+    id:   'TKT-' + String(DB.length+1).padStart(4,'0'),
+    ts:   now.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
+    name, empid, dept, con, cat, loc, subj, desc, priority: selP, status: 'Open'
+  };
+  DB.push(ticket); sv();
+  sendMail(ticket);
+  // Modal
+  document.getElementById('mtid').textContent = ticket.id;
+  document.getElementById('minf').innerHTML =
+    `<strong>Issue:</strong> ${ticket.subj}<br><strong>Category:</strong> ${ticket.cat} &nbsp;·&nbsp; <strong>Priority:</strong> ${ticket.priority}<br>`+
+    `<strong>Raised by:</strong> ${ticket.name} (${ticket.dept})<br><strong>Contact:</strong> ${ticket.con}<br><br>`+
+    `📌 Use ticket number <strong style="color:var(--accent)">${ticket.id}</strong> in <em>Track Ticket</em> to follow up.`;
+  document.getElementById('mov').classList.add('on');
+  // Reset
+  ['fn','feid','fdept','fcon','fcat','floc','fsubj','fdesc'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value='';
+  });
+  document.getElementById('oa').style.display='none';
+  selP=''; document.querySelectorAll('.po').forEach(b=>b.className='po');
+}
+function closeMod(){ document.getElementById('mov').classList.remove('on'); }
+
+// ─── TRACK ───
+function trk() {
+  const q = (document.getElementById('tinp').value||'').trim().toUpperCase();
+  const el = document.getElementById('tres');
+  if (!q) { el.innerHTML='<p class="te">Please enter a ticket number.</p>'; return; }
+  const t = DB.find(x=>x.id===q);
+  if (!t) { el.innerHTML=`<p class="te">❌ No ticket found for <strong>${q}</strong>. Please check the number and try again.</p>`; return; }
+  const sc = {Open:'bo','In Progress':'bp',Resolved:'br'};
+  const pc = {Low:'pbl',Medium:'pbm',High:'pbh',Critical:'pbc'};
+  el.innerHTML=`<div class="tdet">
+    <div class="tdh"><div class="tdid">${t.id}</div><span class="bdg ${sc[t.status]||'bo'}">${t.status}</span></div>
+    <div class="tdb">
+      <div class="tr2"><div class="tk">Raised By</div><div class="tv">${t.name} (${t.empid})</div></div>
+      <div class="tr2"><div class="tk">Department</div><div class="tv">${t.dept}</div></div>
+      <div class="tr2"><div class="tk">Category</div><div class="tv">${t.cat}</div></div>
+      <div class="tr2"><div class="tk">Priority</div><div class="tv"><span class="pb ${pc[t.priority]||'pbl'}">${t.priority}</span></div></div>
+      <div class="tr2"><div class="tk">Submitted</div><div class="tv">${t.ts}</div></div>
+      <div class="tr2"><div class="tk">Contact</div><div class="tv">${t.con}</div></div>
+      <div class="tr2 f"><div class="tk">Subject</div><div class="tv">${t.subj}</div></div>
+      <div class="tr2 f"><div class="tk">Description</div><div class="tv" style="white-space:pre-wrap;color:var(--soft)">${t.desc}</div></div>
+    </div></div>`;
+}
+
+// ─── EMAIL ───
+function sendMail(t) {
+  if (!CFG.svc||!CFG.tpl||!CFG.key||!CFG.email) return;
+  try {
+    emailjs.init(CFG.key);
+    emailjs.send(CFG.svc, CFG.tpl, {
+      ticket_id:t.id, name:t.name, emp_id:t.empid, dept:t.dept,
+      contact:t.con, category:t.cat, location:t.loc,
+      subject:t.subj, description:t.desc,
+      priority:t.priority, datetime:t.ts, to_email:CFG.email
+    });
+  } catch(e){ console.warn('EmailJS:',e); }
+}
+
+// ─── DASHBOARD ───
+function rdr() {
+  const fs=document.getElementById('fst').value, fp=document.getElementById('fpr').value,
+        fc=document.getElementById('fct').value, fq=(document.getElementById('fsq').value||'').toLowerCase();
+  const rows=[...DB].reverse().filter(t=>
+    (!fs||t.status===fs)&&(!fp||t.priority===fp)&&(!fc||t.cat===fc)&&
+    (!fq||[t.id,t.name,t.subj,t.dept].join(' ').toLowerCase().includes(fq)));
+  const tot=DB.length, op=DB.filter(x=>x.status==='Open').length,
+        pr=DB.filter(x=>x.status==='In Progress').length,
+        re=DB.filter(x=>x.status==='Resolved').length,
+        cr=DB.filter(x=>x.priority==='Critical'&&x.status!=='Resolved').length;
+  document.getElementById('sts').innerHTML=`
+    <div class="st"><div class="sn" style="color:var(--accent)">${tot}</div><div class="sl">Total</div></div>
+    <div class="st"><div class="sn" style="color:#f87171">${op}</div><div class="sl">Open</div></div>
+    <div class="st"><div class="sn" style="color:#fbbf24">${pr}</div><div class="sl">In Progress</div></div>
+    <div class="st"><div class="sn" style="color:#34d399">${re}</div><div class="sl">Resolved</div></div>
+    <div class="st"><div class="sn" style="color:#ff6080">${cr}</div><div class="sl">Critical Open</div></div>`;
+  const sc={Open:'bo','In Progress':'bp',Resolved:'br'};
+  const pc={Low:'pbl',Medium:'pbm',High:'pbh',Critical:'pbc'};
+  const body=document.getElementById('dbody');
+  if (!rows.length) { body.innerHTML=`<tr><td colspan="9"><div class="nd"><span class="ic">📭</span>No complaints match the filters</div></td></tr>`; return; }
+  body.innerHTML=rows.map(t=>{
+    const ri=DB.findIndex(x=>x.id===t.id);
+    return `<tr>
+      <td><strong style="color:var(--accent);font-size:11.5px">${t.id}</strong></td>
+      <td style="font-size:11px;color:var(--muted)">${t.ts}</td>
+      <td><div class="ec"><div>${t.name}</div><div class="eid">${t.empid}</div></div></td>
+      <td style="font-size:12.5px">${t.dept}</td>
+      <td style="font-size:12.5px">${t.cat}</td>
+      <td><div class="sc2" title="${t.subj}">${t.subj}</div></td>
+      <td><span class="pb ${pc[t.priority]||'pbl'}">${t.priority}</span></td>
+      <td><span class="bdg ${sc[t.status]||'bo'}">${t.status}</span></td>
+      <td><select class="ssel" onchange="updSt(${ri},this.value)">
+        <option ${t.status==='Open'?'selected':''}>Open</option>
+        <option ${t.status==='In Progress'?'selected':''}>In Progress</option>
+        <option ${t.status==='Resolved'?'selected':''}>Resolved</option>
+      </select></td></tr>`;
+  }).join('');
+}
+function updSt(i,v){ DB[i].status=v; sv(); rdr(); }
+function fillCatFil(){
+  const cats=[...new Set(DB.map(x=>x.cat))];
+  const s=document.getElementById('fct');
+  s.innerHTML='<option value="">All Categories</option>'+cats.map(c=>`<option>${c}</option>`).join('');
+}
+function clrAll(){ if(confirm('Delete ALL records? This cannot be undone.')){ DB=[]; sv(); rdr(); } }
+
+// ─── EXPORT ───
+function expXL(){
+  if (!DB.length){ alert('No records to export.'); return; }
+  const rows=DB.map(t=>({'Ticket ID':t.id,'Date & Time':t.ts,'Name':t.name,'Employee ID':t.empid,
+    'Department':t.dept,'Contact':t.con,'Category':t.cat,'Location':t.loc,
+    'Subject':t.subj,'Description':t.desc,'Priority':t.priority,'Status':t.status}));
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[12,20,22,12,16,24,18,14,36,50,10,12].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'IT Complaints');
+  XLSX.writeFile(wb,`IT_Complaints_${new Date().toISOString().split('T')[0]}.xlsx`);
+}
+function mailRep(){
+  if (!CFG.email){ alert('Configure IT email in ⚙️ Setup first.'); return; }
+  const op=DB.filter(x=>x.status==='Open').length;
+  const cl=DB.filter(x=>x.priority==='Critical'&&x.status!=='Resolved').map(x=>`• ${x.id} — ${x.subj} (${x.name}, ${x.dept})`).join('\n')||'None';
+  const body=`IT Helpdesk Report\n\nTotal: ${DB.length} | Open: ${op} | In Progress: ${DB.filter(x=>x.status==='In Progress').length} | Resolved: ${DB.filter(x=>x.status==='Resolved').length}\n\nOpen Critical Tickets:\n${cl}`;
+  window.open(`mailto:${CFG.email}?subject=IT Helpdesk Status Report&body=${encodeURIComponent(body)}`);
+}
+
+// ─── SETUP ───
+function loadCfg(){
+  if(CFG.svc) document.getElementById('cs').value=CFG.svc;
+  if(CFG.tpl) document.getElementById('ct').value=CFG.tpl;
+  if(CFG.key) document.getElementById('ck').value=CFG.key;
+  if(CFG.email) document.getElementById('ce').value=CFG.email;
+  if(CFG.co) document.getElementById('co').value=CFG.co;
+  if(CFG.de) document.getElementById('cde').value=CFG.de;
+  if(CFG.url) document.getElementById('cu').value=CFG.url;
+}
+function saveMail(){
+  CFG.svc=document.getElementById('cs').value.trim();
+  CFG.tpl=document.getElementById('ct').value.trim();
+  CFG.key=document.getElementById('ck').value.trim();
+  CFG.email=document.getElementById('ce').value.trim();
+  svCFG(); applyLink(); alert('✅ Email config saved!');
+}
+function testMail(){
+  if (!CFG.svc||!CFG.tpl||!CFG.key||!CFG.email){ alert('Save EmailJS credentials first.'); return; }
+  sendMail({id:'TKT-TEST',name:'Test User',empid:'EMP-000',dept:'IT',con:CFG.email,
+    cat:'Test',loc:'HQ',subj:'TEST — Email Integration Check',
+    desc:'If you got this, EmailJS is set up correctly!',priority:'Low',ts:new Date().toLocaleString()});
+  alert('📧 Test sent! Check inbox in ~30 seconds.');
+}
+function saveBrand(){
+  CFG.co=document.getElementById('co').value.trim();
+  CFG.de=document.getElementById('cde').value.trim();
+  CFG.url=document.getElementById('cu').value.trim();
+  svCFG(); applyLink(); applyBrand(); alert('✅ Branding saved!');
+}
+function wa(){
+  const url=document.getElementById('cu').value.trim();
+  if (!url){ alert('Enter your hosted form URL first.'); return; }
+  const msg=`🛠️ *IT Helpdesk Portal*\n\nHaving an IT issue? Submit your complaint online and get a tracking ticket number instantly.\n\n👇 Click the link:\n${url}\n\n_Your complaint goes directly to the IT team. You'll get a ticket number to track the status anytime._`;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg));
+}
+
+// ─── HELPERS ───
+function g(id){ return (document.getElementById(id)?.value||'').trim(); }
+function sv(){ localStorage.setItem('itDB',JSON.stringify(DB)); }
+function svCFG(){ localStorage.setItem('itCFG',JSON.stringify(CFG)); }
+function applyLink(){
+  const e=CFG.de||CFG.email||'it@company.com';
+  const el=document.getElementById('ita');
+  if(el){ el.href='mailto:'+e; el.textContent=e; }
+}
+function applyBrand(){
+  if(CFG.co) document.title=`IT Helpdesk — ${CFG.co}`;
+}
+// Ensure status on old records
+DB=DB.map(t=>({status:'Open',...t})); sv();
+</script>
+</body>
+</html>
